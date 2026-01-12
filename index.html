@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Falling Catch</title>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f5f5f5;
+      margin: 0;
+      padding: 16px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 8px 0 12px;
+    }
+
+    .info {
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 8px 14px;
+      margin: 4px;
+      font-size: 14px;
+      border-radius: 6px;
+      border: 1px solid #aaa;
+      background: #fff;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 420px;
+      height: 300px;
+      margin: 12px auto;
+      background: #111;
+      border: 2px solid #333;
+      touch-action: none;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #555;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Falling Catch</h1>
+
+  <div class="info">
+    Score: <span id="score">0</span>　
+    Lives: <span id="lives">3</span>　
+    Best: <span id="best">0</span>
+  </div>
+
+  <button id="startBtn">Start</button>
+  <button id="resetBestBtn">Reset Best</button>
+
+  <canvas id="game"></canvas>
+
+  <div class="hint">
+    📱 スマホ：下のバーを左右にドラッグ<br>
+    💻 PC：← → キー / スペースで開始
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score");
+    const livesEl = document.getElementById("lives");
+    const bestEl = document.getElementById("best");
+    const startBtn = document.getElementById("startBtn");
+    const resetBestBtn = document.getElementById("resetBestBtn");
+
+    const DPR = window.devicePixelRatio || 1;
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * DPR;
+      canvas.height = rect.height * DPR;
+      ctx.scale(DPR, DPR);
+    }
+    resize();
+
+    const W = () => canvas.width / DPR;
+    const H = () => canvas.height / DPR;
+
+    let score = 0;
+    let lives = 3;
+    let running = false;
+
+    let best = Number(localStorage.getItem("best")) || 0;
+    bestEl.textContent = best;
+
+    const paddle = {
+      x: W() / 2,
+      y: H() - 20,
+      w: 100,
+      h: 10
+    };
+
+    const balls = [];
+
+    function spawnBall() {
+      balls.push({
+        x: Math.random() * W(),
+        y: -10,
+        r: 6,
+        v: 2 + Math.random() * 2
+      });
+    }
+
+    function resetGame() {
+      score = 0;
+      lives = 3;
+      balls.length = 0;
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+    }
+
+    function startGame() {
+      resetGame();
+      running = true;
+      loop();
+    }
+
+    function update() {
+      if (Math.random() < 0.03) spawnBall();
+
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        b.y += b.v;
+
+        // キャッチ判定
+        if (
+          b.y + b.r >= paddle.y &&
+          b.x >= paddle.x - paddle.w / 2 &&
+          b.x <= paddle.x + paddle.w / 2
+        ) {
+          score += 10;
+          scoreEl.textContent = score;
+          balls.splice(i, 1);
+          continue;
+        }
+
+        // 落下
+        if (b.y - b.r > H()) {
+          lives--;
+          livesEl.textContent = lives;
+          balls.splice(i, 1);
+          if (lives <= 0) {
+            running = false;
+            if (score > best) {
+              best = score;
+              localStorage.setItem("best", best);
+              bestEl.textContent = best;
+            }
+            return;
+          }
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W(), H());
+
+      // パドル
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(
+        paddle.x - paddle.w / 2,
+        paddle.y,
+        paddle.w,
+        paddle.h
+      );
+
+      // ボール
+      ctx.fillStyle = "#4fd";
+      for (const b of balls) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function loop() {
+      if (!running) return;
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // 操作（スマホ）
+    canvas.addEventListener("touchmove", e => {
+      const rect = canvas.getBoundingClientRect();
+      paddle.x = e.touches[0].clientX - rect.left;
+    });
+
+    // 操作（PC）
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft") paddle.x -= 20;
+      if (e.key === "ArrowRight") paddle.x += 20;
+      if (e.key === " ") startGame();
+    });
+
+    startBtn.onclick = startGame;
+    resetBestBtn.onclick = () => {
+      best = 0;
+      localStorage.setItem("best", 0);
+      bestEl.textContent = 0;
+    };
+  </script>
+</body>
+</html>
